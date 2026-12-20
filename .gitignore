@@ -32,7 +32,7 @@ local.properties
 *.hprof
 .cxx/
 *.keystore
-!debug.keystore
+# Generate debug signing keys locally.
 .kotlin/
 
 # node.js
@@ -78,3 +78,11 @@ dist/
 .htyf/
 .htyf-build-cli/
 .htyf-migration/
+*.jks
+*.pem
+*.p12
+*.key
+*.mobileprovision
+.env.local
+.xcode.env.local
+project.private.config.json
