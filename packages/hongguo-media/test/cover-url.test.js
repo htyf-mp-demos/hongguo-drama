@@ -1,0 +1,32 @@
+require('../node');
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { normalizeCoverUrl } = require('../src/cover-url');
+const { appCover, parseSearchPayload } = require('../src/hongguo-app-search');
+const { catalogCover } = require('../src/hongguo-app-catalog');
+const { parseCreatorAlbum } = require('../src/hongguo-creator-album');
+const { parseEpisodeListHtml } = require('../src/episodes');
+const { parseSearchResponse } = require('../src/hongguo-search');
+const signed = 'https://p3-reading-sign.fqnovelpic.com/novel-pic/abc123~tplv-large.heic?x-expires=1700000000&x-signature=fixture';
+const jpeg = 'https://p3-novel.byteimg.com/novel-pic/abc123~tplv-shrink:640:0.image';
+test('recognized HEIC and expiring signed covers convert to the public image variant', () => {
+  assert.equal(normalizeCoverUrl(signed), jpeg);
+  assert.equal(normalizeCoverUrl('//p3-novel.byteimg.com/novel-pic/abc123~tplv-resize.heic'), jpeg);
+  assert.equal(normalizeCoverUrl('https://p3-reading-sign.fqnovelpic.com/novel-pic/abc123~tplv-large.jpeg?expired=1'), jpeg);
+  assert.equal(normalizeCoverUrl('https://img.example/a.heic?x=1'), '');
+  assert.equal(normalizeCoverUrl('https://img.example/a.jpg'), 'https://img.example/a.jpg');
+  assert.equal(normalizeCoverUrl('https://fqnovelpic.com.evil.test/novel-pic/abc123~tplv-large.heic'), '');
+  assert.equal(normalizeCoverUrl('javascript:alert(1)'), '');
+});
+test('search, catalog, album and episode data share the same cover conversion', () => {
+  assert.equal(appCover(signed), jpeg); assert.equal(catalogCover(signed), jpeg);
+  const app = parseSearchPayload({ code: 0, search_tabs: [{ tab_type: 11, data: [{ video_data: [{ series_id: '1234567', title: '剧名', cover: signed }] }] }] });
+  assert.equal(app.results[0].cover, jpeg);
+  const web = parseSearchResponse({ searchList: [{ video_data: { series_id: '1234567', series_name: '剧名', series_cover: signed } }] });
+  assert.equal(web.results[0].cover, jpeg);
+  const album = parseCreatorAlbum({ code: 0, data: { album_data: { album_id_str: '1234567', cover: signed, episode_cnt: 1, video_detail_list: [{ series_id_str: '1234568', content_type: 1001 }] } } }, '1234567');
+  assert.equal(album.cover, jpeg); assert.equal(album.episodes[0].cover, jpeg);
+  const html = `window._ROUTER_DATA = ${JSON.stringify({ loaderData: { detail_page: { seriesDetail: { series_id: '1234567', series_cover: signed, vid_list: ['1234568'] } } } })}`;
+  const detail = parseEpisodeListHtml(html, '1234567');
+  assert.equal(detail.cover, jpeg); assert.equal(detail.episodes[0].cover, jpeg);
+});

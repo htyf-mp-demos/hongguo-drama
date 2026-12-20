@@ -1,0 +1,30 @@
+{
+  "name": "@hongguo/mobile-media",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "main": "./node.js",
+  "react-native": "./react-native.js",
+  "exports": {
+    ".": {
+      "react-native": "./react-native.js",
+      "default": "./node.js"
+    },
+    "./node": "./node.js",
+    "./react-native": "./react-native.js"
+  },
+  "dependencies": {
+    "axios": "^1.20.0",
+    "buffer": "^6.0.3",
+    "pako": "^2.2.0",
+    "react-native-url-polyfill": "^4.0.0"
+  },
+  "peerDependencies": {
+    "react-native-quick-crypto": "1.1.7",
+    "@dr.pogodin/react-native-fs": "2.40.3",
+    "react-native-nitro-http-server": "1.10.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

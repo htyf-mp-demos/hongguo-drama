@@ -1,0 +1,12 @@
+diff --git a/src/jestUtils/index.native.ts b/src/jestUtils/index.native.ts
+--- a/src/jestUtils/index.native.ts
++++ b/src/jestUtils/index.native.ts
+@@ -275,7 +275,7 @@
+ };
+ 
+ const requireFunction = IS_JEST
+-  ? require
++  ? (id: string) => jest.requireActual<any>(id)
+   : () => {
+       throw new Error(
+         '[Reanimated] `setUpTests` is available only in Jest environment.'

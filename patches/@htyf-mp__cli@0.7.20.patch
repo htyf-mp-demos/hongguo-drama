@@ -1,0 +1,92 @@
+diff --git a/src/HtyfImportsPlugin.mjs b/src/HtyfImportsPlugin.mjs
+--- a/src/HtyfImportsPlugin.mjs
++++ b/src/HtyfImportsPlugin.mjs
+@@ -215,8 +215,15 @@
+   apply(compiler) {
+     const config = this.config;
+ 
+-    // 分析第三方依赖，校验并在 emit 阶段替换占位符
+-    compiler.hooks.emit.tapAsync('AnalyzeThirdPartyModulesPlugin', (compilation, callback) => {
++    // Run before Webpack freezes compilation assets. Keep validation before wrapping.
++    const processAssets = (name, order, handler) => {
++      compiler.hooks.thisCompilation.tap(name, compilation => {
++        compilation.hooks.processAssets.tapAsync({
++          name, stage: compiler.webpack.Compilation.PROCESS_ASSETS_STAGE_REPORT + order
++        }, (_assets, done) => handler(compilation, done));
++      });
++    };
++    processAssets('AnalyzeThirdPartyModulesPlugin', 0, (compilation, callback) => {
+       try {
+         const { dependencies, nativeModules } = this.collectDependencyInfo(compilation);
+ 
+@@ -273,7 +280,7 @@
+ 
+     // 代码签名包装（如果启用）
+     if (config.codeSigning) {
+-      compiler.hooks.emit.tapAsync('WrapCodePlugin', (compilation, callback) => {
++      processAssets('WrapCodePlugin', 1, (compilation, callback) => {
+         try {
+           // 遍历所有编译过的资源文件
+           for (const filename of Object.keys(compilation.assets)) {
+@@ -288,10 +295,7 @@
+             `;
+ 
+             // 更新文件内容
+-            compilation.assets[filename] = {
+-              source: () => wrappedSource,
+-              size: () => wrappedSource.length,
+-            };
++            compilation.updateAsset(filename, new compilation.compiler.webpack.sources.RawSource(wrappedSource));
+           }
+           callback();
+         } catch (error) {
+@@ -434,10 +438,7 @@
+       }
+ 
+       const replacedSource = source.replace(DEPENDENCY_PLACEHOLDER_REGEX, stringLiteral);
+-      compilation.assets[filename] = {
+-        source: () => replacedSource,
+-        size: () => replacedSource.length,
+-      };
+-    }
+-  }
+-}
++      compilation.updateAsset(filename, new compilation.compiler.webpack.sources.RawSource(replacedSource));
++    }
++  }
++}
+diff --git a/src/build.mjs b/src/build.mjs
+--- a/src/build.mjs
++++ b/src/build.mjs
+@@ -344,7 +344,7 @@
+       Logger.info(t('使用 React Native 构建小程序包...'));
+       
+       // 计算 react-native CLI 路径
+-      const reactNativePath = path.resolve(__dirname, '../../../.bin/react-native');
++      const reactNativePath = path.resolve(PROJECT_ROOT, 'node_modules/react-native/cli.js');
+       const entryFile = newAppInfo.entry
+         ? path.resolve(PROJECT_ROOT, newAppInfo.entry)
+         : rootIndexPath;
+@@ -356,7 +356,7 @@
+       await fse.ensureDir(assetsDest);
+       
+       const command = [
+-        'npx',
++        'pnpm', 'exec',
+         'cross-env',
+         `APP_ROOT_INDEX_PATH=${rootIndexPath}`,
+         `APP_EXPOSES_OPTIONS=${encodeURI(JSON.stringify(mpOptions))}`,
+diff --git a/src/taro.mjs b/src/taro.mjs
+--- a/src/taro.mjs
++++ b/src/taro.mjs
+@@ -42,8 +42,8 @@
+ async function executeScript(script, platform) {
+   const { execa } = await import('execa');
+   const args = ['run', script];
+-  if (platform) args.push('--', '--platform', platform);
+-  await execa('npm', args, {
++  if (platform) args.push('--platform', platform);
++  await execa('pnpm', args, {
+     stdin: script === 'build:htyf' ? 'inherit' : 'ignore',
+     stdout: 'inherit', stderr: 'inherit',
+     // The CLI owns the release lock and archives even for older plugins.
